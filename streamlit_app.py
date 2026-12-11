@@ -17,7 +17,16 @@ import streamlit as st
 from PIL import Image
 
 BASE_DIR = Path(__file__).parent
-MODEL_PATH = BASE_DIR / "face_recognizer.joblib"
+def _find_model():
+    """بيلاقي ملف الموديل: الاسم الأساسي، أو أي نسخة مرفوعة باسم فيه بادئة رقمية."""
+    exact = BASE_DIR / "face_recognizer.joblib"
+    if exact.exists():
+        return exact
+    candidates = sorted(BASE_DIR.glob("*face_recognizer.joblib"))
+    return candidates[0] if candidates else exact
+
+
+MODEL_PATH = _find_model()
 DEFAULT_IMAGE = BASE_DIR / "classroom.jpg"
 IMG_H, IMG_W = 112, 92
 
