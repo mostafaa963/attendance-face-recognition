@@ -1,0 +1,14 @@
+# Build context trimming: keep the image to the files the app actually serves.
+.git
+.gitignore
+.dockerignore
+__pycache__
+*.pyc
+.ipynb_checkpoints
+Attendance_System_Project.ipynb
+att_faces/
+att_faces.zip
+streamlit_app.py
+requirements.txt
+classroom_result.jpg
+attendance.csv
