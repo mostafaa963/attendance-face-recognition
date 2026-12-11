@@ -15,6 +15,7 @@
 | `attendance.csv` | سجل الحضور الناتج من تشغيل `classroom.jpg` |
 | `classroom.jpg` | صورة الفصل المستخدمة في التشغيل |
 | `classroom_result.jpg` | نفس الصورة بعد رسم الصناديق (أخضر = معروف، أحمر = Unknown) |
+| `streamlit_app.py` | واجهة ويب (Streamlit) لتشغيل نفس الموديل على صورة فصل |
 | `requirements.txt` | المكتبات المطلوبة |
 
 ## التشغيل
@@ -30,6 +31,20 @@ jupyter notebook Attendance_System_Project.ipynb
 
 للتشغيل اليومي: حط صورة الفصل باسم `classroom.jpg` جنب النوتبوك، وشغّل قسم 9 بس
 (أو `process_classroom_image()` بعد `load_recognizer()`). مش محتاج تعيد التدريب.
+
+## واجهة Streamlit
+
+```bash
+streamlit run streamlit_app.py
+```
+
+الواجهة بتستخدم نفس `face_recognizer.joblib` (PCA + SVM + العتبة T):
+
+- رفع صورة فصل، أو استخدام `classroom.jpg` المرفقة تلقائيًا من غير رفع.
+- نفس كشف Haar ونفس مسار PCA + الموديل، والصورة الناتجة بعلامات (أخضر = معروف، أحمر = Unknown).
+- جدول باللي اتسجل + زر تحميل `attendance.csv`.
+- سلايدر للعتبة T عشان تشوف المقايضة بنفسك (القيمة الافتراضية = المضبوطة 9.646).
+- أرقام الموديل الحقيقية معروضة على الصفحة، ونفس قاعدة رفض الـ Unknown.
 
 ## النتائج الفعلية (من تشغيل النوتبوك)
 
