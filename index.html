@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1224">
+<meta name="description" content="نظام حضور ذكي بالتعرف على الوجه — Haar Cascade + PCA + SVM مع عتبة رفض للغرباء.">
+<title>الحضور الذكي — التعرف على الوجه</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%234f46e5'/%3E%3Cpath d='M11 20.5c1.2 1.3 3 2 5 2s3.8-.7 5-2' stroke='white' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='12.5' cy='14' r='1.6' fill='white'/%3E%3Ccircle cx='19.5' cy='14' r='1.6' fill='white'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <span class="brand">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/>
+          <path d="M9 10.5v1M15 10.5v1M9.5 15c.7.7 1.6 1 2.5 1s1.8-.3 2.5-1"/>
+        </svg>
+      </span>
+      <span class="brand-text">
+        <strong>الحضور الذكي</strong>
+        <small>التعرف على الوجه</small>
+      </span>
+    </span>
+    <span class="badge">BIT482 · Pattern Recognition</span>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <p class="eyebrow">Haar Cascade · PCA + SVM · عتبة رفض T</p>
+      <h1>حضور الفصل من صورة واحدة</h1>
+      <p class="lead">ارفع صورة الفصل: النظام بيكتشف الوشوش، بيتعرّف على الطلاب المسجلين بالموديل المتدرب، وبيرفض الغرباء لما المسافة تبقى أكبر من العتبة T. مفيش إعادة تدريب هنا.</p>
+      <ul class="hero-stats">
+        <li><b data-stat="accuracy">—</b><span>دقة على 80 صورة test</span></li>
+        <li><b data-stat="f1">—</b><span>Macro F1</span></li>
+        <li><b data-stat="pca">—</b><span>مكوّنات PCA</span></li>
+        <li><b data-stat="t">—</b><span>العتبة T</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="wrap stack">
+
+    <section class="card uploader">
+      <div class="card-head">
+        <h2>صورة الفصل</h2>
+        <span class="file-chip" id="file-chip">classroom.jpg</span>
+      </div>
+      <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="اختيار صورة فصل من الجهاز">
+        <svg class="drop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/>
+          <path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/>
+        </svg>
+        <p><strong>اسحب صورة هنا</strong> أو اضغط للاختيار</p>
+        <small>JPG أو PNG — من غير صورة بنستخدم <span dir="ltr">classroom.jpg</span> المرفقة مع المشروع</small>
+        <input id="file-input" type="file" accept="image/*" hidden>
+      </div>
+      <div class="card-actions">
+        <button id="btn-sample" class="btn ghost" type="button">استخدام الصورة الافتراضية</button>
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section class="card viewer">
+      <div class="card-head">
+        <h2>النتيجة</h2>
+        <div class="segmented" role="group" aria-label="طريقة عرض الصورة">
+          <button class="seg is-active" data-view="annotated" type="button" aria-pressed="true">الصناديق</button>
+          <button class="seg" data-view="plain" type="button" aria-pressed="false">الأصلية</button>
+        </div>
+      </div>
+      <figure class="image-frame" id="image-frame">
+        <img id="result-img" alt="صورة الفصل مع صناديق اكتشاف الوشوش" width="880" height="580" decoding="async">
+        <div class="shimmer" id="shimmer" hidden></div>
+      </figure>
+      <p class="caption" id="caption">بنحمّل الصورة الافتراضية…</p>
+      <ul class="summary">
+        <li><span>وشوش مكتشفة</span><b data-sum="detected">0</b></li>
+        <li><span>حاضر جديد</span><b data-sum="new">0</b></li>
+        <li><span>مسجل قبل كده</span><b data-sum="already">0</b></li>
+        <li><span>Unknown</span><b data-sum="unknown">0</b></li>
+      </ul>
+    </section>
+
+    <section class="card controls">
+      <div class="card-head">
+        <div>
+          <h2>عتبة الرفض T</h2>
+          <p class="hint">المسافة في مساحة PCA. زيادة T بتقبل ناس أكتر (وممكن غرباء)، وتقليلها بيرفض أكتر وممكن يرفض طلاب مسجلين.</p>
+        </div>
+        <output class="threshold-value" id="threshold-value" for="threshold">—</output>
+      </div>
+      <div class="range-wrap">
+        <input id="threshold" class="range" type="range" min="2" max="25" step="0.05" value="9.65"
+               aria-label="عتبة الرفض T" aria-describedby="threshold-scale">
+        <span class="range-tick" id="range-tick" aria-hidden="true"></span>
+      </div>
+      <div class="range-scale" id="threshold-scale">
+        <span>2</span>
+        <span class="tuned-label" id="tuned-label">المضبوطة: 9.646</span>
+        <span>25</span>
+      </div>
+      <div class="card-actions">
+        <button id="btn-reset-t" class="btn ghost small" type="button">رجّع العتبة المضبوطة</button>
+        <p class="hint" id="threshold-note">كل تغيير بيعيد تطبيق القاعدة على نفس الصورة من غير رفع تاني.</p>      </div>
+    </section>
+
+    <section class="card report">
+      <div class="card-head">
+        <h2>تقرير الحضور</h2>
+        <button id="btn-csv" class="btn primary" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 4v11m0 0 4-4m-4 4-4-4M4.5 19h15"/>
+          </svg>
+          تحميل attendance.csv
+          <span class="count" id="csv-count">0</span>
+        </button>
+      </div>
+      <div class="table-wrap">
+        <table class="faces">
+          <thead>
+            <tr><th scope="col">#</th><th scope="col">الطالب</th><th scope="col">المسافة</th><th scope="col">العتبة</th><th scope="col">الحضور</th></tr>
+          </thead>
+          <tbody id="faces-body"></tbody>
+        </table>
+      </div>
+      <p class="empty" id="faces-empty" hidden>مفيش وشوش اتكشفت في الصورة. جرّب صورة أوضح أو إضاءة أحسن.</p>
+      <p class="legend">أخضر = طالب مسجل، أحمر = Unknown (مسافته أكبر من T) ومش بيتسجل. الطالب اللي اتسجل في نفس اليوم مبيتكررش في الملف.</p>
+    </section>
+
+    <section class="card model">
+      <div class="card-head">
+        <h2>أرقام الموديل الحقيقية</h2>
+        <span class="file-chip" id="model-chip">—</span>
+      </div>
+      <p class="hint">من تشغيل النوتبوك على داتا ORL (400 صورة، 40 شخص). الـ PCA اتدرب على مجموعة التدريب بس، والعتبة اتظبطت على التدريب كمان.</p>
+      <dl class="numbers" id="numbers">
+        <div><dt>Accuracy</dt><dd data-num="accuracy">—</dd></div>
+        <div><dt>Macro F1</dt><dd data-num="f1">—</dd></div>
+        <div><dt>Weighted F1</dt><dd data-num="wf1">—</dd></div>
+        <div><dt>PCA</dt><dd data-num="pca">—</dd></div>
+        <div><dt>Threshold T</dt><dd data-num="t">—</dd></div>
+        <div><dt>Train / Test</dt><dd data-num="split">—</dd></div>
+      </dl>
+      <div class="table-wrap compact">
+        <table class="models">
+          <thead><tr><th scope="col">Model</th><th scope="col">Accuracy</th><th scope="col">Macro F1</th><th scope="col">Weighted F1</th></tr></thead>
+          <tbody id="models-body"></tbody>
+        </table>
+      </div>
+      <details class="limits">
+        <summary>القيود والملاحظات</summary>
+        <ul>
+          <li>الموديل متدرب على صور ORL (studio)، فمش مضمون على وشوش كاميرا حقيقية من غير تدريب إضافي بنفس الكاميرا ونفس القص.</li>
+          <li>ORL فيها 40 شخص بس، والدقة العالية عليها مش دليل على الأداء في فصل حقيقي.</li>
+          <li>صورة <span dir="ltr">classroom.jpg</span> الافتراضية مركّبة من صور test لنفس الأشخاص المسجلين؛ أي وش مش من الـ 40 هيطلع Unknown وده سلوك صح.</li>
+          <li>Haar Cascade بيكتشف الوشوش الأمامية أساسًا؛ الوش الجانبي أو الإضاءة الضعيفة بيقللوا الاكتشاف.</li>
+          <li>الاكتشاف مش تعرّف: لازم المسافة تبقى أقل من T عشان الوش يتسجل.</li>
+          <li>سجل الحضور في الديمو ده محفوظ لجلسة المتصفح الحالية بس (مش قاعدة بيانات)، والـ CSV بينزل سطور الجلسة.</li>
+          <li>الصور المرفوعة الكبيرة بتتصغّر لأقصى ضلع 1600 بكسل قبل الكشف عشان السرعة.</li>
+        </ul>
+      </details>
+    </section>
+
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <p>مشروع مقرر Pattern Recognition (BIT482) — <a href="https://github.com/mostafaa963/attendance-face-recognition" target="_blank" rel="noopener">الكود والنوتبوك على GitHub</a></p>
+    <p class="fine">نفس الموديل المحفوظ (<span dir="ltr">face_recognizer.joblib</span>) من غير أي إعادة تدريب.</p>
+  </div>
+</footer>
+
+<script src="/app.js" defer></script>
+</body>
+</html>
