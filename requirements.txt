@@ -9,3 +9,4 @@ pillow
 jupyter
 nbformat
 nbconvert
+streamlit>=1.50
